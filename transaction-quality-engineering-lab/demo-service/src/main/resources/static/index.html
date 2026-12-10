@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Transaction Inspector</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:system-ui;margin:3rem;max-width:640px}input{min-width:320px;padding:.7rem}button{padding:.7rem}#result{padding:1rem;background:#f1f3f5;margin-top:1rem}</style></head>
+<body><h1>Transaction Inspector</h1><p>Local demonstration only — no customer data.</p>
+<label for="transactionId">Transaction ID</label><input id="transactionId" aria-label="Transaction ID">
+<button id="search">Find transaction</button><div id="result" data-testid="transaction-result">Enter a transaction ID</div>
+<script>
+document.querySelector('#search').addEventListener('click', async () => {
+ const id=document.querySelector('#transactionId').value;
+ const r=await fetch('/api/transactions/'+encodeURIComponent(id));
+ const out=document.querySelector('#result');
+ if(!r.ok){out.textContent='Transaction not found';return}
+ const data=await r.json();out.textContent=`${data.reference}: ${data.status}`;
+});
+</script></body></html>

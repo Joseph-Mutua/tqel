@@ -1,0 +1,59 @@
+name: transaction-qa
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: |
+            demo-service/pom.xml
+            automation/pom.xml
+      - name: Start the local system
+        run: docker compose -f infra/docker-compose.yml up --build -d
+      - name: Wait for service readiness
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q '"UP"'; then exit 0; fi
+            sleep 4
+          done
+          docker compose -f infra/docker-compose.yml logs --tail=150 app
+          exit 1
+      - name: Install Playwright Chromium and system dependencies
+        run: mvn -B -f automation/pom.xml -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium" test-compile exec:java
+      - name: Run Java automation suite
+        env:
+          BASE_URL: http://localhost:8080
+          POSTGRES_JDBC_URL: jdbc:postgresql://localhost:5432/payments
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: local-only-password
+          KAFKA_BOOTSTRAP_SERVERS: localhost:9094
+          ELASTIC_URL: http://localhost:9200
+          RUN_UI: 'true'
+        run: mvn -B -f automation/pom.xml verify
+      - name: Publish JUnit test results and failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-results
+          if-no-files-found: ignore
+          path: |
+            automation/target/surefire-reports/
+            automation/target/failsafe-reports/
+            automation/artifacts/
+      - name: Show container logs on failures
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --tail=200
+      - name: Stop the environment
+        if: always()
+        run: docker compose -f infra/docker-compose.yml down -v

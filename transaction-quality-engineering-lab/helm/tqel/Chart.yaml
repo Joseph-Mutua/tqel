@@ -1,0 +1,6 @@
+apiVersion: v2
+name: tqel
+version: 0.1.0
+appVersion: '1.0.0'
+description: Reference Helm chart for the demo transaction API (dependencies external)
+type: application

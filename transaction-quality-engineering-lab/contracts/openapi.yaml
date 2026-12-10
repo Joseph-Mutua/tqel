@@ -1,0 +1,62 @@
+openapi: 3.0.3
+info:
+  title: Transaction QA Lab Demo API
+  version: 1.0.0
+  description: Local-only sample system; not a Vyntra API.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/transactions:
+    post:
+      summary: Submit a simulated payment
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 120}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference, amount, currency]
+              properties:
+                reference: {type: string}
+                amount: {type: number, exclusiveMinimum: 0}
+                currency: {type: string, pattern: '^[A-Z]{3}$'}
+      responses:
+        '202':
+          description: Accepted for asynchronous processing
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Payment'}
+        '200': {description: Idempotent replay of existing payment}
+        '400': {description: Invalid request}
+        '409': {description: Idempotency conflict}
+  /api/transactions/{id}:
+    get:
+      summary: Get a payment processing state
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Existing transaction
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Payment'}
+        '404': {description: Unknown transaction}
+components:
+  schemas:
+    Payment:
+      type: object
+      required: [id, reference, amount, currency, status]
+      properties:
+        id: {type: string, format: uuid}
+        reference: {type: string}
+        amount: {type: number}
+        currency: {type: string}
+        status: {type: string, enum: [PENDING, COMPLETED, REVIEW]}
